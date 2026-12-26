@@ -2,11 +2,11 @@
 
 This folder is the whole app. There is no backend server, no MongoDB, no Node
 build and no IP-camera setup. Pages are plain HTML files. Data and logins live in
-Firebase (project `ai-challan-90d76`). Vehicle detection runs inside the browser.
+Firebase. Vehicle detection runs inside the browser.
 
 ## 1. One-time Firebase console setup (about 3 minutes)
 
-Open <https://console.firebase.google.com> → project **ai-challan-90d76**.
+Open <https://console.firebase.google.com> and select your Firebase project.
 
 1. **Authentication → Sign-in method → Email/Password → Enable → Save.**
    Users log in with a User ID such as `ADMIN01`. The app turns it into the email
@@ -19,7 +19,7 @@ Open <https://console.firebase.google.com> → project **ai-challan-90d76**.
    changing your data. While Firestore is in "test mode", anyone with the
    project id can read and write everything.
 4. *(Optional)* In Google Cloud Console → APIs & Services → Credentials, restrict
-   the browser API key to your domains (`localhost`, `ai-challan-90d76.web.app`).
+   the browser API key to your deployed domains and `localhost`.
    A Firebase web API key is not a secret. Restricting it only limits misuse.
 
 ## 2. Run it on this computer
@@ -70,7 +70,7 @@ npx firebase-tools login
 npx firebase-tools deploy --only hosting,firestore:rules
 ```
 
-- The site will be at **https://ai-challan-90d76.web.app**.
+- The site is hosted at the URL shown by Firebase Hosting for your project.
 - The same command also publishes `firestore.rules`.
 - To update after a change, run the `deploy` line again.
 - `npx` runs the Firebase CLI without installing anything globally.

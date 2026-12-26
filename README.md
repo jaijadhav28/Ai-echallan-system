@@ -218,7 +218,7 @@ Do not open `index.html` using `file://` for normal use. Browser module security
 
 ## Firebase setup
 
-The application is configured for Firebase project `ai-challan-90d76` in `web/js/firebase-config.js`. If you use another Firebase project, update that configuration.
+The Firebase values in `web/js/firebase-config.js` are intentionally blank. Fill them locally from your Firebase project settings; do not commit API keys or credentials to this repository.
 
 1. Open the Firebase console and select or create a project.
 2. Enable **Authentication → Sign-in method → Email/Password**.
