@@ -1,41 +1,24 @@
 # ---------- Secrets ----------
 .env
 *.env
-backend/.env
-frontend/.env
-website/.env
 *.pem
 *.key
+old-backup/
+
+# ---------- Firebase CLI ----------
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
 
 # ---------- Python ----------
 __pycache__/
 *.py[cod]
-*.egg-info/
-.venv/
-.venv313/
-venv/
-env/
-.pytest_cache/
-.mypy_cache/
 
-# ---------- Node ----------
+# ---------- Node (only if npx tools are used) ----------
 node_modules/
-dist/
-dist-ssr/
-.vite/
 npm-debug.log*
-yarn-error.log*
-pnpm-debug.log*
 
-# ---------- Runtime data ----------
-backend/storage/evidence/*
-!backend/storage/evidence/.gitkeep
-backend/storage/uploads/*
-!backend/storage/uploads/.gitkeep
-backend/storage/demo/*.mp4
-backend/storage/local_db/
-website/storage/
-website/ui/
+# ---------- Logs ----------
 *.log
 
 # ---------- Editors / OS ----------

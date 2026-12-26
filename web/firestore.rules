@@ -1,0 +1,131 @@
+rules_version = '2';
+
+// Security rules for AI E-Challan.
+// Publish them in the Firebase console: Firestore Database → Rules → paste → Publish.
+// (Or: npx firebase-tools deploy --only firestore:rules)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(userPath()); }
+    function isStaff() { return hasProfile() && get(userPath()).data.active == true; }
+    function isAdmin() { return isStaff() && get(userPath()).data.role == 'admin'; }
+    function setupPath() { return /databases/$(database)/documents/meta/setup; }
+    function setupDone() { return exists(setupPath()); }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // ----------------------------------------------------------- setup --
+    // Created once, together with the first administrator's profile.
+    match /meta/setup {
+      allow get: if true;
+      allow create: if signedIn() && !setupDone()
+        && request.resource.data.adminUid == request.auth.uid
+        && getAfter(userPath()).data.role == 'admin';
+      allow update, delete: if false;
+    }
+
+    // Challan number sequence.
+    match /meta/counters {
+      allow read, create, update: if isStaff();
+      allow delete: if false;
+    }
+
+    // ----------------------------------------------------------- users --
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && (
+        isAdmin()
+        // first administrator, in the same batch that creates meta/setup
+        || (request.auth.uid == uid && !setupDone()
+            && request.resource.data.role == 'admin' && request.resource.data.active == true
+            && existsAfter(setupPath()))
+        // officer account request: inactive until an administrator approves it
+        || (request.auth.uid == uid && setupDone()
+            && request.resource.data.role == 'officer' && request.resource.data.active == false)
+      );
+      allow update: if isAdmin()
+        || (request.auth.uid == uid && isStaff()
+            && onlyChanges(['name', 'phone', 'updatedAt']));
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // User ID → login email (needed before sign-in, so single reads are public).
+    match /userIndex/{userId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if signedIn() && (isAdmin() || request.resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // --------------------------------------------------------- cameras --
+    match /cameras/{cameraId} {
+      allow read: if isStaff();
+      allow create, delete: if isAdmin();
+      // Camera stations (any officer) may only update the live-status fields.
+      allow update: if isAdmin() || (isStaff() && onlyChanges([
+        'status', 'lastSeen', 'snapshot', 'fps', 'deviceLabel', 'source', 'updatedAt',
+        'violationCount', 'lastDetectionAt', 'detectionEnabled', 'enabled'
+      ]));
+    }
+
+    // ------------------------------------------------- enforcement data --
+    match /violations/{id} {
+      allow read, create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /evidence/{id} {
+      allow read, create: if isStaff();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /challans/{id} {
+      allow read, create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    // Owner-facing notice. The id is "<challan number>_<plate>", so a single
+    // document can only be opened by someone who knows both values.
+    match /publicNotices/{id} {
+      allow get: if true;
+      allow list: if isStaff();
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /vehicles/{plate} {
+      allow read, create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /payments/{id} {
+      allow read, create: if isStaff();
+      allow update, delete: if false;
+    }
+
+    match /alerts/{id} {
+      allow read, create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------- configuration --
+    match /violationRules/{code} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    match /settings/{docId} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    match /audit/{id} {
+      allow read: if isAdmin();
+      allow create: if isStaff();
+      allow update, delete: if false;
+    }
+  }
+}

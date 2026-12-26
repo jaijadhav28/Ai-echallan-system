@@ -1,266 +1,348 @@
 # AI Driven Camera Detected RTO E-Challan System
 
-Complete working web application for a college final-year project.
-
-The system watches **multiple IP cameras at the same time**, detects traffic violations with AI / computer vision, reads number plates (ANPR), issues e-challans, sends SMS notices, and collects fines online.
-
-This is **not a UI-only prototype**. It includes:
-
-- React frontend (Vite + Tailwind)
-- FastAPI backend (Uvicorn + OpenCV)
-- MongoDB (Motor) with a local JSON fallback if MongoDB is not installed
-- Independent camera capture threads (2–3 cameras, or more)
-- Groq AI, Plate Recognizer ANPR, Fast2SMS, Razorpay Test Mode
-- JWT authentication for **Administrator** and **Traffic Officer**
-
----
-
-## Demo credentials
-
-Use these on the login page. They are created automatically the first time the backend starts.
-
-| Role | User ID | Password |
-| --- | --- | --- |
-| Administrator | `ADMIN001` | `Admin@123` |
-| Traffic Officer | `OFFICER001` | `Officer@123` |
-| Traffic Officer | `OFFICER002` | `Officer@123` |
-
-Login options on the same page:
-
-- **Login** (User ID + password)
-- **OTP Login** (SMS if `SMS_API_KEY` is set, otherwise a demo OTP is shown)
-- **Forgot Password**
-
-After a successful login you land on the **Dashboard**.
-
----
-
-## How to run
-
-You need **Python 3.11+** and **Node.js 18+**.
-
-### 1. Backend
-
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env
-python -m uvicorn app.main:app --reload --port 8000
-```
-
-API docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)  
-Health: [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
-
-### 2. Frontend (second terminal)
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Open **[http://localhost:5173](http://localhost:5173)**
-
-Windows shortcut: double-click `START.bat` in the project root (starts both servers).
-
----
-
-## API keys — never hard-coded
-
-All secrets live in `backend/.env` only. The React app **never** receives secret keys.
-
-`backend/.env` (git-ignored) and `backend/.env.example`:
-
-```
-# AI API
-GROQ_API_KEY=
-
-# ANPR / NUMBER PLATE API
-PLATE_RECOGNIZER_API_KEY=
-
-# SMS API
-SMS_API_KEY=
-SMS_SENDER_ID=
-
-# PAYMENT API
-RAZORPAY_KEY_ID=
-RAZORPAY_KEY_SECRET=
-
-# DATABASE
-MONGO_URI=
-
-# AUTHENTICATION
-JWT_SECRET=
-```
-
-Leave a key empty to keep that feature in **DEMO MODE**. The backend will **not** fake a successful third-party response. It reports `API not configured` and continues the rest of the pipeline.
-
-Admin → **API Configuration** shows, for Groq, Plate Recognizer, SMS and Razorpay:
-
-- Connected / Not Connected
-- Masked key preview
-- Test Connection
-- Setup instructions
-
----
-
-## What the system does
-
-### Cameras (2–3, independently)
-
-Admin → **Cameras** stores each camera in the database:
-
-- Camera Name, Camera ID, IP Address, RTSP URL, Username, Password, Location, Description
-- Add / Edit / Delete / Enable / Disable / Test Connection
-- Switch **DEMO MODE** ↔ **LIVE CAMERA MODE**
-
-Example:
-
-```
-Camera 1   192.168.1.101   rtsp://username:password@192.168.1.101:554/stream
-Camera 2   192.168.1.102   rtsp://username:password@192.168.1.102:554/stream
-Camera 3   192.168.1.103   rtsp://username:password@192.168.1.103:554/stream
-```
-
-Each camera runs in **its own thread**. One camera going offline does **not** stop the others.
-
-### DEMO CAMERA MODE (no hardware required)
-
-The three seeded cameras start in DEMO MODE using a built-in synthetic traffic scene, so Live Monitoring works immediately.
-
-You can also:
-
-- Upload a traffic **video**
-- Upload a still **image**
-- Use the bundled sample image `backend/storage/demo/sample_traffic.jpg`
-
-The UI shows a **DEMO MODE** badge. When a real RTSP camera is reachable, switch that camera to **LIVE CAMERA MODE**.
-
-### Live Monitoring
-
-A 2×2 wall of independent MJPEG streams:
-
-```
-+----------------------+----------------------+
-| CAMERA 1  LIVE/DEMO  | CAMERA 2  LIVE/DEMO  |
-+----------------------+----------------------+
-| CAMERA 3  LIVE/DEMO  | SYSTEM STATUS  3/3   |
-+----------------------+----------------------+
-```
-
-Each tile shows: name, location, Online/Offline, IP, FPS, last frame, violation count.
-
-### Camera health and maintenance alerts
-
-For every camera: **ONLINE / OFFLINE / LAST SEEN / LAST FRAME / CONNECTION ERROR**.
-
-If a camera drops: *"Camera 2 is offline. Please check camera/network connection."* on **Maintenance Alerts**.
-
-### AI violation detection
-
-Modular detector (`backend/app/services/detection_service.py`):
-
-1. **NO HELMET**
-2. **TRIPLE RIDING**
-3. **WRONG SIDE DRIVING**
-4. **EXPLOSIVE / PROHIBITED CONTAINER**
-
-Input: camera frame / uploaded image / video  
-Output: violation type, confidence, timestamp, camera ID, evidence image.
-
-Detector order:
-
-1. **Groq vision** when `GROQ_API_KEY` is set
-2. **OpenCV heuristics** (HOG + optical flow + HSV) for real footage without a key
-3. **Demo simulator** only for synthetic cameras (clearly labelled, never presented as AI)
-
-### ANPR, challans, SMS, payment
-
-- Plate Recognizer Snapshot API, or a labelled demo plate if the key is missing
-- Automatic e-challan from a detected plate (Motor Vehicles Act sections + fines)
-- Fast2SMS notice to the vehicle owner
-- Razorpay Test Mode checkout, plus **Record offline payment** for a key-less demo
-
-### Other pages
-
-Dashboard · Violations · Challans · Vehicles · Reports (CSV + optional Groq summary) · Network Status · Maintenance Alerts · Violation Rules · Users · Settings
-
-**Network Status** reports camera TCP reachability, backend status, database, and outbound internet. It does **not** invent Wi-Fi SSID / signal strength.
-
----
+An AI-assisted traffic-enforcement web application for monitoring camera sources, detecting selected traffic violations, reviewing evidence, issuing RTO e-challans, tracking payments, and publishing challan information to vehicle owners.
+
+The active application is the browser-based **`web/`** implementation. It uses plain HTML, CSS, and JavaScript with Firebase Authentication and Cloud Firestore. It does not require a FastAPI/React build or a locally installed database.
+
+> This repository is a project and demonstration system, not a certified or production RTO enforcement platform. Camera detection should be reviewed by an authorized officer, and legal deployment requires appropriate authorization, calibration, privacy controls, and integration with official RTO/transport systems.
+
+## Table of contents
+
+- [How the project works](#how-the-project-works)
+- [End-to-end workflow](#end-to-end-workflow)
+- [Key features](#key-features)
+- [Outputs and deliverables](#outputs-and-deliverables)
+- [Project benefits](#project-benefits)
+- [Technology stack](#technology-stack)
+- [Project structure](#project-structure)
+- [Run locally](#run-locally)
+- [Firebase setup](#firebase-setup)
+- [Using camera and AI features](#using-camera-and-ai-features)
+- [Deployment](#deployment)
+- [Roles and access](#roles-and-access)
+- [Configuration and limits](#configuration-and-limits)
+- [Detection capabilities and limitations](#detection-capabilities-and-limitations)
+- [Security and privacy](#security-and-privacy)
+- [Troubleshooting](#troubleshooting)
+- [Repository migration note](#repository-migration-note)
+
+## How the project works
+
+1. A staff member signs in through Firebase Authentication.
+2. A camera station receives a laptop/phone camera, uploaded video, uploaded image, or bundled sample image.
+3. Browser-side AI and tracking logic analyze frames.
+4. The app creates a violation record and compressed evidence image/metadata in Firestore.
+5. An officer reviews and approves or rejects the record.
+6. The officer may issue an e-challan using configured Motor Vehicles Act sections and fines.
+7. Challan details are visible to authorized staff and through the public notice lookup.
+8. Staff can notify vehicle owners by opening SMS/WhatsApp flows or copying the public notice link.
+9. Payments are recorded manually, and reports aggregate challans, violations, and camera activity.
+
+The system is mostly client-side. Firebase supplies identity and persistent/shared data. Detection and OCR run in the user's browser, while optional third-party AI/OCR services are called from the browser when configured.
+
+## End-to-end workflow
+
+### 1. Administration and setup
+
+- Complete the first-time administrator setup.
+- Configure RTO/state details, fine rules, public notice settings, API integrations, and camera stations.
+- Create officers directly or approve officer account requests.
+- Load demonstration data for presentations and testing.
+
+### 2. Camera monitoring
+
+- Open **Camera Station** and select an available device camera, an uploaded image/video, or the sample traffic image.
+- Set or verify the permitted traffic direction for cameras that support wrong-side analysis.
+- Start monitoring and review the live detection status.
+- Camera heartbeats and snapshots may be sent to Firestore at configurable intervals.
+
+### 3. Violation review
+
+- Detection data appears on the Live Monitoring and Violations screens.
+- An officer opens the record and inspects evidence and metadata.
+- The record can be approved or rejected.
+- The officer can report manual violations for conditions that cannot be detected automatically.
+
+### 4. Number plate recognition
+
+- Browser OCR processes plate crops using Tesseract.js.
+- OCR.Space can be used when configured.
+- Automatic challan creation should only occur when the OCR result exactly matches a registered vehicle and automatic challans are enabled.
+
+### 5. E-challan creation
+
+- The officer selects the applicable violation/rule and issues the challan.
+- The challan includes vehicle/plate details, evidence reference, violation, configured section, fine, status, and timestamps.
+- Challan PDF/print and public-notice flows are available where implemented.
+
+### 6. Notice and payment
+
+- Staff can open SMS or WhatsApp flows or copy the public notice link.
+- Vehicle owners can use the public notice page to look up challan information without a staff login.
+- Officers record payment status and payment details manually. The app does not process real payment by itself.
+
+### 7. Reporting
+
+- Dashboard and report views provide operational totals and charts.
+- Reports can be filtered by date and exported to CSV where supported.
+- Optional AI report summaries require a configured third-party provider.
+
+## Key features
+
+- Administrator and traffic-officer authentication
+- First-time setup and officer account-request approval
+- Browser camera, uploaded image, uploaded video, and sample-image sources
+- Live camera monitoring and camera health alerts
+- COCO-SSD browser detection
+- Triple-riding and wrong-side-driving analysis
+- Optional Groq vision analysis for no-helmet and prohibited-container cases
+- Manual violation reporting
+- Tesseract.js and optional OCR.Space number-plate recognition
+- Vehicle registry
+- Violation-rule and fine management
+- Evidence capture and violation review
+- E-challan creation and status tracking
+- Public challan lookup
+- SMS/WhatsApp handoff and payment recording
+- Dashboard, charts, CSV reports, and AI summaries
+- Installable PWA experience for supported mobile browsers
+- Firebase Hosting, Netlify, and Vercel deployment configuration
+
+## Outputs and deliverables
+
+The project can produce:
+
+- Live or captured traffic evidence images
+- Violation records with type, confidence/source, camera, timestamp, and plate data
+- Camera activity and health records
+- Registered vehicle records
+- Reviewed/approved/rejected violation records
+- E-challan records containing applicable rule, section, fine, status, and public lookup identifier
+- Challan print/PDF or browser print output
+- Public notice links
+- SMS or WhatsApp handoff content
+- Manual payment records
+- Dashboard totals and charts
+- Filtered CSV exports
+- Optional AI-generated report summaries
+- PWA installation for compatible Android/iOS/desktop browsers
+
+## Project benefits
+
+- Reduces manual camera monitoring effort.
+- Provides one place to review violations, challans, vehicles, and reports.
+- Uses the browser for detection and OCR, avoiding a mandatory local backend/database setup.
+- Supports demonstrations on a laptop or mobile camera.
+- Provides faster officer review and structured audit records.
+- Supports rapid deployment through Firebase Hosting or static hosting providers.
+- Makes owner notice lookup publicly accessible through a dedicated notice page.
+- Keeps the detection/review decision visible: the project can surface candidates, but final officer review remains central.
+
+## Technology stack
+
+| Area | Technology |
+|---|---|
+| Application UI | HTML5, CSS, JavaScript |
+| Authentication | Firebase Authentication |
+| Database/storage | Cloud Firestore |
+| Object detection | TensorFlow.js COCO-SSD |
+| OCR | Tesseract.js and optional OCR.Space |
+| Optional vision AI | Groq API integration |
+| Hosting | Firebase Hosting, Netlify, or Vercel |
+| Local server | Python `serve.py` / `START.bat` |
+| PWA | Web manifest, service worker, offline page |
 
 ## Project structure
 
-```
-project/
-├── START.bat                  Windows: start backend + frontend
-├── README.md
-├── .gitignore                 includes .env
-├── backend/
-│   ├── .env                   YOUR keys (empty by default, git-ignored)
-│   ├── .env.example
-│   ├── requirements.txt
-│   ├── seed.py                optional extra sample violations
-│   ├── smoke_test.py          API walkthrough against a running backend
-│   └── app/
-│       ├── main.py            FastAPI entry
-│       ├── config.py          reads .env only
-│       ├── database.py        MongoDB or local JSON
-│       ├── routers/           REST APIs
-│       └── services/
-│           ├── camera_manager.py
-│           ├── detection_service.py
-│           ├── ai_service.py          Groq
-│           ├── anpr_service.py        Plate Recognizer
-│           ├── sms_service.py         Fast2SMS
-│           ├── payment_service.py     Razorpay
-│           ├── challan_service.py
-│           └── pipeline.py            multi-camera detection loop
-└── frontend/
-    ├── package.json
-    └── src/pages/             Dashboard, Live, Cameras, Challans, ...
-```
+```text
+web/
+  index.html                 Login and first-time setup
+  dashboard.html             Operational dashboard
+  live.html                  Live monitoring
+  camera.html                Camera station
+  violations.html            Violation review and analysis
+  challans.html              Challan management
+  cameras.html               Camera configuration
+  vehicles.html              Vehicle registry
+  rules.html                 Violation rules
+  reports.html               Reports and exports
+  users.html                 Staff and account requests
+  alerts.html                Alerts
+  settings.html              Application configuration
+  notice.html                Public challan lookup
+  css/                       Application styles
+  js/                        Application logic
+  js/pages/                  Page-specific logic
+  assets/                    Images/icons
+  firestore.rules            Firestore security rules
+  firebase.json              Firebase Hosting configuration
+  manifest.webmanifest       PWA metadata
+  sw.js                      PWA service worker
+  offline.html               Offline PWA page
+  serve.py                   Local static server
+  START.bat                  Windows local launcher
 
----
+docs/
+  presentation files/screenshots
+old-backup/
+  ignored backup environment files from the earlier implementation
 
-## Database
-
-Set `MONGO_URI` in `backend/.env` to use MongoDB:
-
-```
-MONGO_URI=mongodb://localhost:27017
-MONGO_DB_NAME=rto_echallan
+.gitignore                   Local, secret, editor, and build exclusions
+README.md                    Project documentation
 ```
 
-If `MONGO_URI` is empty (default), the app uses `backend/storage/local_db/` so the project still runs on a student laptop with no MongoDB install.
+## Run locally
 
----
+### Prerequisites
 
-## Optional: extra sample data
+- Python 3
+- A modern browser
+- A Firebase project
+- For phone camera use or external deployment: HTTPS hosting
 
-```powershell
-cd backend
-.\.venv\Scripts\python.exe seed.py --violations 20
+### Windows quick start
+
+1. Open the `web` folder.
+2. Double-click `START.bat`.
+3. Open `http://localhost:5500`.
+4. Keep the server window open while using the application.
+
+To run directly:
+
+```bat
+cd web
+python serve.py
 ```
 
-## Optional: API smoke test (backend must be running)
+Do not open `index.html` using `file://` for normal use. Browser module security and camera access behave differently outside an HTTP/HTTPS server.
 
-```powershell
-cd backend
-.\.venv\Scripts\python.exe smoke_test.py
+## Firebase setup
+
+The application is configured for Firebase project `ai-challan-90d76` in `web/js/firebase-config.js`. If you use another Firebase project, update that configuration.
+
+1. Open the Firebase console and select or create a project.
+2. Enable **Authentication → Sign-in method → Email/Password**.
+3. Create a Firestore database.
+4. In **Firestore → Rules**, publish the contents of `web/firestore.rules`.
+5. The app converts a User ID such as `ADMIN01` to the email address used by the application.
+6. Use the login page's first-time setup to create the initial administrator.
+7. Configure authorized domains for each deployed hostname.
+
+To publish Firebase rules and the static app:
+
+```bat
+cd web
+npx firebase-tools login
+npx firebase-tools deploy --only hosting,firestore:rules
 ```
 
----
+The Firebase web API key is normally a project identifier rather than a secret, but browser keys should be restricted to appropriate APIs/domains where possible.
 
-## College demonstration flow
+## Using camera and AI features
 
-1. Start both servers, open http://localhost:5173
-2. Sign in as `ADMIN001` / `Admin@123`
-3. **Live Monitoring** — three cameras streaming in DEMO MODE
-4. Click **Detect now** on a camera (or wait for the automatic cycle)
-5. **Violations** — evidence image, confidence, plate
-6. **Challans** — issued fine, SMS status, offline payment
-7. **API Configuration** — Test Connection on each service (will say not configured until you paste keys)
-8. **Cameras** — switch one camera to LIVE and enter a real RTSP URL when hardware is available
+### Camera sources
+
+- Laptop or phone camera
+- Uploaded video file
+- Uploaded image file
+- Bundled sample image
+
+Camera access normally requires localhost or HTTPS. Browser permissions must be granted.
+
+### Violation detection
+
+| Violation | Detection method |
+|---|---|
+| Triple riding | TensorFlow.js COCO-SSD, currently based on repeated motorcycle/rider observations |
+| Wrong-side driving | Browser tracking compared with the permitted direction configured for the camera |
+| No helmet / prohibited container | Optional Groq vision AI |
+| Signal/manual violations | Officer manual reporting or configured review workflow |
+| Number plate | Tesseract.js or optional OCR.Space |
+
+The app has an image-analysis tool on the Violations screen. Only plates that exactly match a registered vehicle should be used for automatic challan creation. Automatic challans are disabled by default in the documented workflow.
+
+## Deployment
+
+Deploy the **`web`** folder, not `old-backup/` or environment/backup files.
+
+### Firebase Hosting
+
+From `web/`, deploy hosting and Firestore rules:
+
+```bat
+npx firebase-tools deploy --only hosting,firestore:rules
+```
+
+### Netlify
+
+Drag the `web/` folder into Netlify Drop, or deploy it through Netlify. Publish `firestore.rules` in Firebase separately unless integrated.
+
+### Vercel
+
+From `web/`:
+
+```bat
+npx vercel
+npx vercel --prod
+```
+
+Add deployed domains to Firebase Authentication's authorized-domain list when Firebase Auth blocks the domain.
+
+## Roles and access
+
+| Role | Typical capabilities |
+|---|---|
+| Administrator | Setup, users/officer approvals, cameras, rules/settings, demo data, reports, challans |
+| Traffic Officer | Camera monitoring, violation review, challan creation, vehicle lookup, payment recording |
+| Public user | Public notice lookup without staff authentication |
+
+Firestore rules must be reviewed and tested before real use. Authentication alone does not replace server-side authorization and secure data rules.
+
+## Configuration and limits
+
+- Groq and OCR.Space keys can be configured in the application settings.
+- Keys entered through a browser application are exposed to the signed-in browser and should be restricted and used with low spending limits.
+- Evidence images are compressed and stored in Firestore; documents have a 1 MB size limit.
+- Firestore quotas depend on the Firebase billing plan.
+- Camera snapshots/heartbeats can create significant write volume. Run limited concurrent stations and increase snapshot intervals when necessary.
+- No real SMS gateway or online payment gateway is built in. SMS/WhatsApp flows and manual payment recording provide handoff/manual workflows.
+- Cloud Storage is not the default evidence store in this browser implementation.
+- Official RTO integration, e-signature/authority workflows, and legal challan issuance require additional backend, identity, audit, and compliance work.
+
+## Detection capabilities and limitations
+
+- Browser-side COCO-SSD is lighter than a dedicated production CV deployment.
+- False positives and missed detections are possible.
+- Camera angle, resolution, lighting, weather, occlusion, speed, and vehicle type affect results.
+- Wrong-side logic requires correct camera direction configuration and cannot infer intent reliably.
+- Plate OCR can fail on glare, perspective, dirt, nonstandard plates, and occlusion.
+- Optional third-party AI/OCR services introduce cost, network, availability, and privacy dependencies.
+- Detection is not a substitute for officer verification or official enforcement approval.
+- Live free-tier quotas can be consumed quickly by repeated camera snapshots.
+
+## Security and privacy
+
+- Review `web/firestore.rules` before deployment.
+- Restrict Firebase API keys/domains and third-party API spending limits.
+- Do not commit `.env`, API keys, service-account files, or backup environment files.
+- `old-backup/` is ignored and must not be deployed.
+- Define data-retention, access-control, consent, and deletion policies before collecting real vehicle/people evidence.
+- Use HTTPS for deployed camera applications.
+- Test role access and public data exposure with Firebase rules/emulator tooling.
+- Keep dependencies and Firebase CLI tooling updated.
+
+## Troubleshooting
+
+- **Camera unavailable:** use localhost or HTTPS, grant browser camera permission, and verify the device is not used by another application.
+- **Login or authorized-domain error:** verify Email/Password Authentication and Firebase authorized domains.
+- **Firestore permission denied:** publish `web/firestore.rules` and sign in with an account recognized by the rules.
+- **Page is blank/opened by file:** serve `web/` through `serve.py`, `START.bat`, or hosting rather than `file://`.
+- **Detection/OCR is poor:** improve light, camera angle, resolution, and frame stability; use officer review.
+- **Third-party AI unavailable:** verify API key, account credit/quota, CORS/provider support, and network access.
+- **Phone PWA install missing:** use HTTPS and a supported browser; PWA installation availability varies by platform.
+
+## Repository migration note
+
+The active `web/` application replaces the earlier FastAPI/React implementation. The earlier implementation may remain available in repository history; this README documents and commits the active browser/Firebase implementation.
+
+For detailed application and Firebase instructions, also see [`web/README.md`](web/README.md).

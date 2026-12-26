@@ -1,0 +1,10 @@
+# Netlify headers (used when this folder is deployed to Netlify).
+# Netlify already makes browsers re-check every file (max-age=0), so the app
+# and its service worker update as soon as you redeploy.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json
