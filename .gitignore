@@ -5,6 +5,9 @@
 *.key
 old-backup/
 
+# Local Firebase project configuration (may contain browser API identifiers)
+web/js/firebase-config.local.js
+
 # ---------- Firebase CLI ----------
 .firebase/
 firebase-debug.log*

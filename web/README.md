@@ -151,7 +151,8 @@ index.html          login / first-time setup
 dashboard.html …    one HTML page per screen
 notice.html         public challan lookup for vehicle owners (no login)
 css/style.css       all styling
-js/firebase-config.js   Firebase project settings
+js/firebase-config.js   blank tracked template
+js/firebase-config.local.example.js   copy/rename to the gitignored local configuration
 js/*.js             shared logic (auth, database, detection, OCR, challans)
 js/pages/*.js       code for each page
 firestore.rules     security rules (paste into the console, or deploy)

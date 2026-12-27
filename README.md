@@ -218,7 +218,7 @@ Do not open `index.html` using `file://` for normal use. Browser module security
 
 ## Firebase setup
 
-The Firebase values in `web/js/firebase-config.js` are intentionally blank. Fill them locally from your Firebase project settings; do not commit API keys or credentials to this repository.
+The Firebase values in `web/js/firebase-config.js` are intentionally blank. Copy `firebase-config.local.example.js` to the gitignored `firebase-config.local.js`, then fill the local copy from your Firebase project settings. Do not commit API keys or credentials to this repository.
 
 1. Open the Firebase console and select or create a project.
 2. Enable **Authentication → Sign-in method → Email/Password**.
